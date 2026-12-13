@@ -1,0 +1,45 @@
+{
+  "summary": "The Bangalore market for Engineer roles features diverse opportunities across software, R&D, and testing sectors with prominent global companies. None of the analysed postings disclosed salary ranges, indicating a trend toward confidential or interview-based compensation discussions. The roles range from junior development positions to senior and principal levels.",
+  "insights": [
+    {
+      "text": "None of the 8 analyzed job postings disclosed salary information.",
+      "confidence": "high",
+      "postings_count": 8
+    },
+    {
+      "text": "Software engineering is the most prevalent discipline among the postings.",
+      "confidence": "high",
+      "postings_count": 6
+    },
+    {
+      "text": "Testing and R&D engineering represent a smaller fraction of the available listings.",
+      "confidence": "medium",
+      "postings_count": 3
+    }
+  ],
+  "recommendations": {
+    "suggested_title": "Senior Software Engineer",
+    "salary_band": "not enough data",
+    "top_skills": [
+      "Software Development",
+      "Generative AI",
+      "System Design",
+      "Testing"
+    ]
+  },
+  "hiring_outlook": "Competitive",
+  "outlook_reason": "Multiple global companies are hiring across varied engineering domains with undisclosed compensation.",
+  "run_notes": {
+    "questions_asked": [
+      "'Engineer' could mean software, civil, or mechanical. Which one?"
+    ],
+    "answers_given": [
+      "software"
+    ],
+    "postings_analysed": 8,
+    "assumptions": [
+      "All postings are located in Bangalore based on context.",
+      "Salaries are not disclosed in any of the provided job descriptions."
+    ]
+  }
+}
