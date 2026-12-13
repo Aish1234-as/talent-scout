@@ -114,7 +114,7 @@ graph = builder.compile(checkpointer=MemorySaver())
 
 if __name__ == "__main__":
     config = {"configurable": {"thread_id": "run-1"}}
-    start = {"role": "Engineer", "location": "Texas", "answers": "",
+    start = {"role": "Engineer", "location": "Bangalore", "answers": "",
              "postings": [], "status": "", "attempts": 0,
              "stats": {}, "brief": {}}
 
