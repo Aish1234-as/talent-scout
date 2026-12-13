@@ -1,6 +1,7 @@
 import re
 import statistics
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 
 # Map the spellings we see in postings to one standard name.
 SKILL_ALIASES = {
@@ -27,6 +28,35 @@ def find_skills(text: str) -> set[str]:
         if re.search(r"\b" + re.escape(alias) + r"\b", text):
             found.add(standard)
     return found
+
+
+def parse_date(value):
+    # Adzuna dates look like "2026-12-01T10:00:00Z". Return None if they can't be read.
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def demand_stats(postings: list[dict], days: int = 30) -> dict:
+    now = datetime.now(timezone.utc)
+    dates = [d for d in (parse_date(j.get("created")) for j in postings) if d]
+    recent = [d for d in dates if now - d <= timedelta(days=days)]
+
+    # Count each company once per posting, using the company name as given.
+    employers = Counter(j["company"] for j in postings if j.get("company"))
+
+    return {
+        "dated_postings": len(dates),
+        "posted_last_30_days": len(recent),
+        "share_posted_last_30_days": round(len(recent) / len(dates), 2) if dates else 0,
+        "top_employers": employers.most_common(5),
+    }
 
 
 def compute_stats(postings: list[dict]) -> dict:
@@ -60,16 +90,22 @@ def compute_stats(postings: list[dict]) -> dict:
         "postings_total": total,
         "pay": pay,
         "top_skills": skill_counts.most_common(10),
+        "demand": demand_stats(postings),
     }
 
 
 if __name__ == "__main__":
+    recent_date = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    old_date = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
     fake = [
         {"title": "Data Analyst", "company": "Acme", "salary_min": 800000,
-         "salary_max": 1000000, "description": "SQL, Excel, Python, dashboards."},
+         "salary_max": 1000000, "description": "SQL, Excel, Python, dashboards.",
+         "created": recent_date},
         {"title": "Data Analyst", "company": "Globex", "salary_min": None,
-         "salary_max": None, "description": "Power BI, SQL, stakeholder reporting."},
-        {"title": "Junior Data Analyst", "company": "Initech", "salary_min": 500000,
-         "salary_max": 700000, "description": "Python, pandas, SQL, Postgres."},
+         "salary_max": None, "description": "Power BI, SQL, stakeholder reporting.",
+         "created": old_date},
+        {"title": "Junior Data Analyst", "company": "Acme", "salary_min": 500000,
+         "salary_max": 700000, "description": "Python, pandas, SQL, Postgres.",
+         "created": recent_date},
     ]
     print(compute_stats(fake))
