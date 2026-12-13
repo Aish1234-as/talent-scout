@@ -2,7 +2,7 @@
 
 An AI agent that turns a hiring request (role and location) into an evidence-backed talent market brief: how many jobs are open, what they pay, which skills employers want, and how hard the role will be to hire.
 
-Built with **LangGraph** (graph, state, human-in-the-loop pause) and **LangChain** (tool calling), using the **Adzuna** jobs API for real postings and **Google Gemini** for the written analysis.
+Built with **LangGraph** (graph, state, human-in-the-loop pause) and **LangChain** (tool calling), using the **Adzuna** jobs API for real postings and **Google Gemini** for the written analysis. A simple **Streamlit** web page lets you run the agent in a browser.
 
 ## How it works
 
@@ -32,6 +32,7 @@ analyse → compute stats in Python → ask Gemini for the brief → END
 | `analyze.py` | Sends postings to Gemini and returns a validated `MarketBrief` |
 | `models.py` | Pydantic models for the brief |
 | `report.py` | Saves the brief as JSON and Markdown |
+| `app.py` | Streamlit web page for running the agent in a browser |
 | `run_clear.py` | Sample run: a clear request that skips the pause |
 | `run_ambiguous.py` | Sample run: an ambiguous request that pauses for an answer |
 | `samples/` | Output of the sample runs |
@@ -44,7 +45,7 @@ Requires Python 3.10 or newer.
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 # source .venv/bin/activate     # Mac / Linux
-pip install langgraph langchain-core langchain-google-genai requests python-dotenv pydantic
+pip install langgraph langchain-core langchain-google-genai requests python-dotenv pydantic streamlit
 ```
 
 Create a file named `.env` in the project folder (copy `.env.example` and fill in the values):
@@ -61,6 +62,19 @@ GOOGLE_API_KEY=your_gemini_api_key
 Never commit `.env`. It is listed in `.gitignore`.
 
 ## How to run
+
+### Web page (recommended)
+
+```bash
+streamlit run app.py
+```
+
+Your browser opens at http://localhost:8501. Enter a role and a location (India only), then click **Run**.
+
+- A one-word role such as "Engineer" triggers the clarifying question. Type your answer in the box that appears, then click **Continue**.
+- Stop the server with Ctrl + C in the terminal.
+
+### Terminal
 
 ```bash
 python run_clear.py       # clear request: Data Analyst, Bangalore
@@ -99,7 +113,7 @@ When there are more than 200 postings, `analyze.py` splits them into batches of 
 - **Small samples produce weak statistics.** With only two or three disclosed salaries, the quartiles are unreliable. The confidence rules are meant to flag this, but they depend on the model following the prompt.
 - **Skill matching uses a fixed list.** Only skills in `SKILL_ALIASES` are counted, so skills outside that list are missed.
 - **Duplicates are matched by title and company.** Two different jobs with the same title and company are treated as one.
-- **Run state is in memory.** `MemorySaver` keeps paused runs only while the program is running. A paused run cannot resume after the program restarts.
+- **Run state is in memory.** `MemorySaver` keeps paused runs only while the program is running. A paused run cannot resume after the program restarts, and a web page session that is closed loses its paused run.
 
 ## Possible next steps
 
