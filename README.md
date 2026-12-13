@@ -11,13 +11,13 @@ intake → is the request clear?
             ├── no  → ask the user a clarifying question (PAUSE) → search
             └── yes → search
 search → enough postings?
-            ├── no  → search again with a broader query (max 2 retries)
+            ├── no  → search again (max 2 retries)
             └── yes → analyse
 analyse → compute stats in Python → ask Gemini for the brief → END
 ```
 
 - **Human-in-the-loop:** the graph pauses with `interrupt()` and resumes with `Command(resume=...)` on the same thread. A `MemorySaver` checkpointer keeps the paused state.
-- **Numbers come from code, not the model:** the median pay, middle 50% range, pay-disclosure share, and skill counts are computed in `stats.py`. Gemini writes the summary and insights only.
+- **Numbers come from code, not the model:** the median pay, middle 50% range, pay-disclosure share, skill counts, recent-posting share, and top employers are computed in `stats.py`. Gemini writes the summary and insights only.
 - **Structured output:** the brief is defined by Pydantic models in `models.py` and validated before it is saved.
 - **Outputs:** each run saves `brief.json` and a readable `brief.md`, including the run notes (questions asked, answers given, postings analysed, assumptions).
 
@@ -28,13 +28,13 @@ analyse → compute stats in Python → ask Gemini for the brief → END
 | `state.py` | The typed shared state the graph passes between steps |
 | `graph.py` | The LangGraph graph: nodes, routing, and the pause |
 | `tools.py` | The Adzuna jobs API exposed as a LangChain `@tool` |
-| `stats.py` | Pay statistics and skill counting (plain Python) |
+| `stats.py` | Pay statistics, skill counting, and demand metrics (plain Python) |
 | `analyze.py` | Sends postings to Gemini and returns a validated `MarketBrief` |
 | `models.py` | Pydantic models for the brief |
 | `report.py` | Saves the brief as JSON and Markdown |
 | `run_clear.py` | Sample run: a clear request that skips the pause |
 | `run_ambiguous.py` | Sample run: an ambiguous request that pauses for an answer |
-| `samples/` | Output of the two sample runs |
+| `samples/` | Output of the sample runs |
 
 ## Setup
 
@@ -70,21 +70,44 @@ python graph.py           # the same ambiguous flow, printed step by step
 
 Each run makes a small number of Adzuna search calls and one Gemini call. Results are saved to `samples/`.
 
+## Confidence rules
+
+Every insight in the brief has a confidence tag, applied by the model using these rules:
+
+- **High:** at least 10 postings support the insight, and the evidence is consistent.
+- **Medium:** 5 to 9 postings support the insight, or the evidence is mixed.
+- **Low:** fewer than 5 postings support the insight.
+
+The rules are written into the prompt in `analyze.py`. They are not checked by code after the model responds, so a reviewer should spot-check the postings count in each insight.
+
+## Demand metrics
+
+`stats.py` computes two demand figures in code: the share of postings from the last 30 days (using the `created` date), and the top five hiring employers by posting count.
+
+## Batching
+
+When there are more than 200 postings, `analyze.py` splits them into batches of 200, analyses each batch, and merges the insights. This path is written but has not been tested with live data.
+
 ## Known limitations
 
 - **Country is fixed to India.** `tools.py` searches Adzuna's India site only. A request like "Engineer, Texas" returns no postings, because Texas is not in India. A fix would add a country field to the intake step.
-- **Free API quota is small.** The Adzuna free key allows only a limited number of calls, and the Gemini free tier has its own limits. When the quota runs out, the search returns no results, and the run continues with an empty set. The brief then says it had no postings. This can look like "no jobs exist" when the real cause is the quota.
-- **Errors are caught, but only partly tested.** A network error, timeout, or HTTP error (such as 503 or 429) is caught in `tools.py` and returns an empty list. We observed a real 503 during testing and the graph recovered on the next run. Rate-limit handling has not been tested.
-- **Small samples produce weak statistics.** With only two or three disclosed salaries, the quartiles are unreliable. The brief should tag these as low confidence, but this depends on the model following that instruction.
+- **The model does not choose tool calls.** The graph calls `search_jobs` directly. Binding the tool to Gemini with `bind_tools` is the planned next step.
+- **Retries do not broaden the search.** Retries drop the user's answer but keep the same location and dates.
+- **Free API quota is small.** The Adzuna free key allows only a limited number of calls, and the Gemini free tier has its own limits. When the quota runs out, the search returns no results, and the brief says it had no postings. This can look like "no jobs exist" when the real cause is the quota.
+- **Errors are caught, but only partly tested.** A network error, timeout, or HTTP error (such as 503 or 429) is caught in `tools.py` and returns an empty list. A real 503 was observed during testing and the graph recovered on the next run. Rate-limit (429) handling has not been tested.
+- **Hourly salaries are not converted.** Values are treated as annual INR.
+- **Small samples produce weak statistics.** With only two or three disclosed salaries, the quartiles are unreliable. The confidence rules are meant to flag this, but they depend on the model following the prompt.
 - **Skill matching uses a fixed list.** Only skills in `SKILL_ALIASES` are counted, so skills outside that list are missed.
 - **Duplicates are matched by title and company.** Two different jobs with the same title and company are treated as one.
 - **Run state is in memory.** `MemorySaver` keeps paused runs only while the program is running. A paused run cannot resume after the program restarts.
-- **Salary currency is assumed.** Adzuna does not always state currency or period, so values are treated as annual INR.
 
 ## Possible next steps
 
+- Bind the search tool to Gemini with `bind_tools`, so the model proposes the queries while the graph controls the loop.
+- Add a search plan (title variants, target count) and broaden retries by widening the location.
 - Add a country field to intake, so "Engineer, Texas" maps to the US Adzuna endpoint.
 - Ask the user to approve the search plan before fetching (a second pause).
 - Use a persistent checkpointer such as SQLite so paused runs survive a restart.
 - Use a skill extractor (LLM or taxonomy) instead of a fixed alias list.
-- Add a retry with backoff for rate-limit (429) responses.
+- Add a retry with backoff for rate-limit (429) responses, and record in the run notes when the quota caused an empty result.
+- Test the error and batch paths with a mocked API.
