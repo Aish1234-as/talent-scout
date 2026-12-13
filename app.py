@@ -1,4 +1,10 @@
+import os
 import streamlit as st
+
+for _key in ("GOOGLE_API_KEY", "GEMINI_API_KEY"):
+    if _key in st.secrets:
+        os.environ[_key] = st.secrets[_key]
+
 from langgraph.types import Command
 
 from graph import graph
